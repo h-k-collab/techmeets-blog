@@ -234,3 +234,35 @@ RDS 用(`rds-ec2`)
 - IAM ユーザーは、このバケットだけを操作できる最小権限のポリシーで作った(`AmazonS3FullAccess` は使わない)
 - アクセスキーは EC2 の `src/.env` にだけ書き、GitHub には上げない
 - バケットは「パブリックアクセスをすべてブロック」のままにして、画像は `temporaryUrl()` で作る10分間だけ有効な URL で表示する
+
+## Week 13: 独自ドメインと HTTPS での公開
+
+### 公開 URL
+https://hiro-blog-2026.com/posts
+
+### 構成
+ブラウザ → EC2 の Nginx(80/443番)→ Docker の nginx コンテナ(127.0.0.1:8000)→ app コンテナ(Laravel)
+
+Docker の nginx は `127.0.0.1:8000` でしか待ち受けないため、外からのアクセスは必ず EC2 の Nginx(HTTPS の終端)を通る。そのため、EC2 の Nginx から来た転送情報(`X-Forwarded-Proto`)を、Laravel が信頼しても安全であり、`bootstrap/app.php` で `trustProxies(at: '*')` を設定した。
+
+### コマンドで動作確認した結果
+
+**`dig hiro-blog-2026.com +short`**
+
+`13.237.118.230` が返った。これは EC2 の Elastic IP で、ドメインの A レコード(Route 53 に設定)が EC2 を指していること、つまり DNS が反映されていることを意味する。
+
+**`curl -I https://hiro-blog-2026.com`**
+
+`HTTP/1.1 200 OK` が返った。リクエストが成功し、HTTPS でアプリが正常に応答していることを意味する。主なヘッダーは次のとおり。
+- `Server: nginx/1.28.3`: 応答したのは EC2 の Nginx
+- `Content-Type: text/html; charset=utf-8`: 返ってきたのは、UTF-8 の HTML
+- `X-Powered-By: PHP/8.2.36`: 裏で PHP が動いている(バージョンが外から見える点は、今後、隠す改善の余地がある)
+- `Cache-Control: no-cache, private`: 毎回、サーバーに確認し、他の利用者と共有しない
+- `Strict-Transport-Security` は、まだ設定していない(設定すると、ブラウザが以後、HTTPS でしかアクセスしなくなる)
+
+**`sudo certbot certificates`**
+
+証明書の有効期限は `2027-03-27`(あと89日)で、`hiro-blog-2026.com` と `www.hiro-blog-2026.com` の両方が対象だった。Let's Encrypt の証明書は90日で切れるが、`certbot.timer` が1日2回、更新が必要かを確認して自動で更新する。`sudo certbot renew --dry-run` で更新のテストに成功したことも確認した。
+
+### www なしへの統一
+`www.hiro-blog-2026.com` に HTTP / HTTPS でアクセスしても、`https://hiro-blog-2026.com`(www なし)へ 301(恒久的な転送)でリダイレクトされる。`curl -I` で、`Location: https://hiro-blog-2026.com/` が返ることを確認した。同じ内容のページが2つの URL で見えると、ログイン状態(Cookie)や検索エンジンの評価が分かれるため、URL を1つにそろえた。
