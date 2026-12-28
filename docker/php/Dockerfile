@@ -1,3 +1,4 @@
+# PHP 8.2 の FPM イメージをもとにする(Laravel を動かす土台)
 FROM php:8.2-fpm
 
 # 必要なパッケージをインストール
@@ -13,6 +14,9 @@ RUN apt-get update && apt-get install -y \
 # PHP拡張機能をインストール
 RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd
 
+# カバレッジ測定用のPCOVをインストール(Week 14 で追加。テストの網羅率を測るための部品)
+RUN pecl install pcov && docker-php-ext-enable pcov
+
 # Composerをインストール
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
@@ -25,4 +29,5 @@ WORKDIR /var/www/html
 # 権限設定
 RUN chown -R www-data:www-data /var/www/html
 
+# タイムゾーンを日本時間にする
 RUN ln -sf /usr/share/zoneinfo/Asia/Tokyo /etc/localtime
