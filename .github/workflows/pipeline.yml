@@ -1,81 +1,105 @@
-# ワークフローの名前(GitHub の Actions タブに表示される)
-name: CI/CD Pipeline
+name: Pipeline                                           # Actions の画面に出る名前
 
-# どんなときに動かすか
-on:
-  push: # push されたとき
-    branches: [ main, develop ] # main と develop ブランチへの push
-  pull_request: # プルリクエストが作られたり、更新されたとき
-    branches: [ main ] # main へのプルリクエスト
+on:                                                      # いつ動かすか
+  push:                                                  # push されたとき
+    branches: [main, develop]                            # main と develop だけ
+  pull_request:                                          # PR が作られた、更新されたとき
+    branches: [main]                                     # main 向けの PR だけ
 
-jobs: # 作業(ジョブ)の一覧
-  # ステップ1: コードの品質チェック(Lint)
+defaults:
+  run:
+    working-directory: src                               # 各コマンドは、src/ の中で動かす
+
+jobs:
+  # ① コードの書き方と型のチェック
   lint:
-    runs-on: ubuntu-latest # GitHub が用意する、Ubuntu の実行環境で動かす
-    defaults:
-      run:
-        working-directory: src # run のコマンドを Laravel のフォルダ(src/)で実行する
-
-    steps: # 作業の手順
-      - name: チェックアウト # リポジトリのコードを、実行環境に取り出す
-        uses: actions/checkout@v4
-
-      - name: PHP をセットアップ # PHP 8.2 を入れる
-        uses: shivammathur/setup-php@v2
+    runs-on: ubuntu-latest                               # GitHub が貸してくれる Ubuntu の仮想マシン
+    steps:
+      - uses: actions/checkout@v4                        # リポジトリのコードを取ってくる
+      - uses: shivammathur/setup-php@v2                  # PHP を用意する
         with:
-          php-version: '8.2' # 開発環境(Dockerfile の php:8.2-fpm)とそろえる
-          extensions: mbstring, xml, ctype, json, pdo, sqlite3, pdo_sqlite, bcmath, gd # Laravel の動作に必要な拡張機能
+          php-version: '8.2'                             # PHP 8.2
+          extensions: mbstring, xml, ctype, json, pdo, sqlite3, pdo_sqlite, bcmath, gd   # Laravel に必要な拡張
+      - run: composer install --no-interaction --prefer-dist   # 依存パッケージを入れる
+      - run: cp .env.example .env && php artisan key:generate  # .env を作り、アプリキーを作る
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff      # 書き方のチェック(直さず、違反があれば失敗)
+      - run: vendor/bin/phpstan analyse --memory-limit=1G      # 型のチェック(PHPStan)
 
-      - name: Composer の依存関係をインストール # vendor フォルダを作る(Lint の道具も入る)
-        run: composer install --prefer-dist --no-progress
-
-      - name: .env を作る # PHPStan が Laravel を読み込むために、設定ファイルを用意する
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-
-      - name: PHP CS Fixer(書式のチェック) # 直す所があれば、ここで失敗にする(ファイルは書き換えない)
-        run: vendor/bin/php-cs-fixer fix --dry-run --diff
-
-      - name: PHPStan(間違いのチェック) # 型の食い違いなどがあれば、ここで失敗にする
-        run: vendor/bin/phpstan analyse --memory-limit=1G
-
-  # ステップ2: テスト(Lint が成功したときだけ動く)
+  # ② テスト
   test:
-    runs-on: ubuntu-latest # GitHub が用意する、Ubuntu の実行環境で動かす
-    needs: lint # lint ジョブが成功してから、このジョブを動かす
-    defaults:
-      run:
-        working-directory: src # run のコマンドを Laravel のフォルダ(src/)で実行する
-
-    steps: # 作業の手順
-      - name: チェックアウト # リポジトリのコードを、実行環境に取り出す
-        uses: actions/checkout@v4
-
-      - name: PHP をセットアップ # PHP 8.2 と、必要な拡張機能を入れる
-        uses: shivammathur/setup-php@v2
+    runs-on: ubuntu-latest                               # Ubuntu の仮想マシン
+    needs: lint                                          # lint が成功してから動く
+    steps:
+      - uses: actions/checkout@v4                        # コードを取ってくる
+      - uses: shivammathur/setup-php@v2                  # PHP を用意する
         with:
-          php-version: '8.2' # 開発環境とそろえる
-          extensions: mbstring, xml, ctype, json, pdo, sqlite3, pdo_sqlite, bcmath, gd # テストの DB(SQLite)などに必要
-          coverage: pcov # カバレッジを測るための部品
-
-      - name: Composer の依存関係をインストール # vendor フォルダを作る
-        run: composer install --prefer-dist --no-progress
-
-      - name: .env を作る # テストを動かすための、設定ファイルを用意する
+          php-version: '8.2'                             # PHP 8.2
+          extensions: mbstring, xml, ctype, json, pdo, sqlite3, pdo_sqlite, bcmath, gd   # Laravel に必要な拡張
+          coverage: pcov                                 # カバレッジ計測の道具(PCOV)を入れる
+      - run: composer install --no-interaction --prefer-dist   # 依存パッケージを入れる
+      - run: cp .env.example .env && php artisan key:generate  # .env を作り、アプリキーを作る
+      - run: php artisan test --coverage --min=70 | tee coverage.txt   # テスト実行。カバレッジ70%未満なら失敗。結果は coverage.txt にも残す
+      - name: カバレッジを Actions の画面に表示する
+        if: always()                                     # テストが失敗しても、必ず実行する
         run: |
-          cp .env.example .env
-          php artisan key:generate
-
-      - name: テストとカバレッジ # 全テストを実行し、カバレッジが 70% 未満なら失敗にする
-        shell: bash
-        run: php artisan test --coverage --min=70 | tee coverage.txt
-
-      - name: カバレッジを実行結果の画面に表示する # 失敗したときも、結果を見られるようにする
-        if: always()
-        shell: bash
-        run: |
-          echo '## テストとカバレッジ' >> "$GITHUB_STEP_SUMMARY"
+          echo '### テストとカバレッジ' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           cat coverage.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  # ③ 本番(EC2)への自動デプロイ
+  deploy:
+    runs-on: ubuntu-latest                               # Ubuntu の仮想マシン
+    needs: test                                          # test が成功してから動く(lint → test → deploy)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'   # main への push のときだけ(PR では動かさない)
+    defaults:
+      run:
+        working-directory: .                             # このジョブでは、src/ ではなく、ルートで動かす
+    steps:
+      - name: この仮想マシンの公開 IP を調べる
+        id: ip                                           # あとの手順から、結果を参照するための名前
+        run: echo "addr=$(curl -s https://checkip.amazonaws.com)" >> "$GITHUB_OUTPUT"   # 調べた IP を addr として保存する
+
+      - name: AWS の認証情報を設定する
+        uses: aws-actions/configure-aws-credentials@v4   # AWS CLI を、IAM ユーザーの権限で使えるようにする
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}          # Secrets のアクセスキー
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}  # Secrets のシークレットアクセスキー
+          aws-region: ${{ secrets.AWS_REGION }}                        # Secrets のリージョン(ap-southeast-2)
+
+      - name: この IP にだけ、22番を一時的に開ける
+        run: |
+          aws ec2 authorize-security-group-ingress \
+            --group-id ${{ secrets.AWS_SG_ID }} \
+            --protocol tcp --port 22 \
+            --cidr ${{ steps.ip.outputs.addr }}/32
+          sleep 10
+
+      - name: EC2 にログインして、デプロイする
+        uses: appleboy/ssh-action@v1.0.3                 # SSH でサーバーに入って、コマンドを実行する部品
+        with:
+          host: ${{ secrets.SERVER_HOST }}               # 接続先(Elastic IP)
+          username: ${{ secrets.SERVER_USERNAME }}       # ubuntu
+          key: ${{ secrets.SERVER_SSH_KEY }}             # deploy 専用の秘密鍵
+          script: |
+            set -e
+            cd ~/techmeets-blog
+            git config core.fileMode false
+            git fetch origin main
+            git checkout -f main
+            git reset --hard origin/main
+            docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
+            docker compose -f docker-compose.prod.yml exec -T app composer install --no-dev --optimize-autoloader --no-interaction
+            docker compose -f docker-compose.prod.yml exec -T app php artisan migrate --force
+            docker run --rm -v "$(pwd)/src:/app" -w /app node:22 sh -c "npm ci && npm run build"
+            docker compose -f docker-compose.prod.yml exec -T app php artisan config:cache
+            docker compose -f docker-compose.prod.yml exec -T app php artisan route:cache
+            docker compose -f docker-compose.prod.yml exec -T app php artisan view:cache
+
+      - name: 22番を、必ず閉じる
+        if: always()                                     # デプロイが失敗しても、必ず実行する(開けっぱなしを防ぐ)
+        run: |
+          aws ec2 revoke-security-group-ingress \
+            --group-id ${{ secrets.AWS_SG_ID }} \
+            --protocol tcp --port 22 \
+            --cidr ${{ steps.ip.outputs.addr }}/32 || true
