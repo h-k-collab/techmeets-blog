@@ -79,17 +79,3 @@ jobs: # 作業(ジョブ)の一覧
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           cat coverage.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-⑤ コミットして、push する(同じ PR #12 に、追加されます)
-bash
-cd ~/techmeets/month2/week6/laravel-docker-app
-
-# 変更されたファイルを確認する(.env、.pem、.cache が出ていないこと)
-git status --short
-
-# 全部ステージして、コミットして、push する
-git add .
-git commit -m "week15: Lint(PHP CS Fixer・PHPStan)を追加" \
-  -m "コードの書式と型の指摘を修正し、pipeline.yml に lint ジョブを追加" \
-  -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01JMHd7nCxzwaarzRpnKhknN"
-git push origin week15/ci-cd
