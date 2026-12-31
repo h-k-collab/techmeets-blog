@@ -1,15 +1,17 @@
-<?php // PHP ファイルの始まり
+<?php
 
-use App\Http\Controllers\ProfileController; // プロフィール画面の担当コントローラーを使えるようにする
-use Illuminate\Support\Facades\Route; // ルート(URL の定義)の窓口を使えるようにする
+// PHP ファイルの始まり
+
+use App\Http\Controllers\CommentController; // プロフィール画面の担当コントローラーを使えるようにする
+use App\Http\Controllers\EventController; // ルート(URL の定義)の窓口を使えるようにする
 use App\Http\Controllers\PostController; // 投稿の担当コントローラーを使えるようにする
 use App\Http\Controllers\ProductController; // 商品の担当コントローラーを使えるようにする
-use App\Http\Controllers\EventController; // イベントの担当コントローラーを使えるようにする
+use App\Http\Controllers\ProfileController; // イベントの担当コントローラーを使えるようにする
 use App\Http\Controllers\ReservationController; // 予約の担当コントローラーを使えるようにする
-use App\Http\Controllers\CommentController; // コメントの担当コントローラーを使えるようにする
+use App\Http\Controllers\SupportController; // コメントの担当コントローラーを使えるようにする
 use App\Http\Controllers\TaskController; // タスクの担当コントローラーを使えるようにする
 // 応援(投げ銭)の処理を担当するコントローラーを使えるようにする
-use App\Http\Controllers\SupportController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () { // トップページ(/)を開いたとき
     return view('welcome'); // welcome の画面を表示する

@@ -1,11 +1,12 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 use Illuminate\Database\Migrations\Migration; // マイグレーションの基本クラスを読み込む
 use Illuminate\Database\Schema\Blueprint; // テーブルの列を定義する部品を読み込む
 use Illuminate\Support\Facades\Schema; // テーブルを作る・消す窓口を読み込む
 
-return new class extends Migration // 無名クラス(名前のないクラス)で、マイグレーションを定義する
-{
+return new class () extends Migration { // 無名クラス(名前のないクラス)で、マイグレーションを定義する
     // 実行したとき(php artisan migrate)の処理: テーブルを作る
     public function up(): void
     {

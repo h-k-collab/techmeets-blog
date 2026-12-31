@@ -1,4 +1,6 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 namespace Database\Factories; // このファイルの住所(database/factories フォルダ)
 

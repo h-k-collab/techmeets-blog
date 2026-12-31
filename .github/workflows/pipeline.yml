@@ -9,9 +9,41 @@ on:
     branches: [ main ] # main へのプルリクエスト
 
 jobs: # 作業(ジョブ)の一覧
-  # ステップ1: テスト(Lint と、デプロイは、あとで足す)
+  # ステップ1: コードの品質チェック(Lint)
+  lint:
+    runs-on: ubuntu-latest # GitHub が用意する、Ubuntu の実行環境で動かす
+    defaults:
+      run:
+        working-directory: src # run のコマンドを Laravel のフォルダ(src/)で実行する
+
+    steps: # 作業の手順
+      - name: チェックアウト # リポジトリのコードを、実行環境に取り出す
+        uses: actions/checkout@v4
+
+      - name: PHP をセットアップ # PHP 8.2 を入れる
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2' # 開発環境(Dockerfile の php:8.2-fpm)とそろえる
+          extensions: mbstring, xml, ctype, json, pdo, sqlite3, pdo_sqlite, bcmath, gd # Laravel の動作に必要な拡張機能
+
+      - name: Composer の依存関係をインストール # vendor フォルダを作る(Lint の道具も入る)
+        run: composer install --prefer-dist --no-progress
+
+      - name: .env を作る # PHPStan が Laravel を読み込むために、設定ファイルを用意する
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: PHP CS Fixer(書式のチェック) # 直す所があれば、ここで失敗にする(ファイルは書き換えない)
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+      - name: PHPStan(間違いのチェック) # 型の食い違いなどがあれば、ここで失敗にする
+        run: vendor/bin/phpstan analyse --memory-limit=1G
+
+  # ステップ2: テスト(Lint が成功したときだけ動く)
   test:
     runs-on: ubuntu-latest # GitHub が用意する、Ubuntu の実行環境で動かす
+    needs: lint # lint ジョブが成功してから、このジョブを動かす
     defaults:
       run:
         working-directory: src # run のコマンドを Laravel のフォルダ(src/)で実行する
@@ -23,7 +55,7 @@ jobs: # 作業(ジョブ)の一覧
       - name: PHP をセットアップ # PHP 8.2 と、必要な拡張機能を入れる
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2' # 開発環境(Dockerfile の php:8.2-fpm)とそろえる
+          php-version: '8.2' # 開発環境とそろえる
           extensions: mbstring, xml, ctype, json, pdo, sqlite3, pdo_sqlite, bcmath, gd # テストの DB(SQLite)などに必要
           coverage: pcov # カバレッジを測るための部品
 
@@ -47,3 +79,17 @@ jobs: # 作業(ジョブ)の一覧
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           cat coverage.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+⑤ コミットして、push する(同じ PR #12 に、追加されます)
+bash
+cd ~/techmeets/month2/week6/laravel-docker-app
+
+# 変更されたファイルを確認する(.env、.pem、.cache が出ていないこと)
+git status --short
+
+# 全部ステージして、コミットして、push する
+git add .
+git commit -m "week15: Lint(PHP CS Fixer・PHPStan)を追加" \
+  -m "コードの書式と型の指摘を修正し、pipeline.yml に lint ジョブを追加" \
+  -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JMHd7nCxzwaarzRpnKhknN"
+git push origin week15/ci-cd

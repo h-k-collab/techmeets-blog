@@ -1,18 +1,20 @@
 <?php
 
-namespace App\Http\Controllers;
+// PHP ファイルの始まり
 
-use App\Models\Post;
-use App\Models\Support;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Stripe\Checkout\Session;
-use Stripe\Exception\ApiConnectionException;
-use Stripe\Exception\CardException;
-use Stripe\Exception\InvalidRequestException;
-use Stripe\Stripe;
+namespace App\Http\Controllers; // このファイルの住所(コントローラーの置き場)
 
-class SupportController extends Controller
+use App\Models\Post; // 投稿モデルを読み込む
+use App\Models\Support; // 応援(履歴)モデルを読み込む
+use Illuminate\Http\Request; // リクエスト(送られてきた内容)を読み込む
+use Illuminate\Support\Facades\Log; // ログ記録の窓口を読み込む
+use Stripe\Checkout\Session; // Stripe の決済ページ(Checkout Session)を読み込む
+use Stripe\Exception\ApiConnectionException; // Stripe につながらないときの例外を読み込む
+use Stripe\Exception\CardException; // カードエラーの例外を読み込む
+use Stripe\Exception\InvalidRequestException; // 送った内容が不正なときの例外を読み込む
+use Stripe\Stripe; // Stripe の基本設定を読み込む
+
+class SupportController extends Controller // 応援(投げ銭)の担当コントローラー
 {
     // 応援の金額(円)。今週は定額にする
     private const AMOUNT = 500;
@@ -39,8 +41,8 @@ class SupportController extends Controller
                 ]],
                 // 1回きりの支払い
                 'mode'        => 'payment',
-                // 決済のあとに「誰が、どの記事を応援したか」が分かるように、Stripe に預けておく
-                'metadata'    => ['post_id' => $post->id, 'user_id' => auth()->id()],
+                // 決済のあとに「誰が、どの記事を応援したか」が分かるように、Stripe に預けておく(Stripe は文字列を求めるので、文字列にする)
+                'metadata'    => ['post_id' => (string) $post->id, 'user_id' => (string) auth()->id()],
                 // 決済が成功したときに戻ってくるページ(Stripe が、決済の ID を入れてくれる)
                 'success_url' => route('supports.success') . '?session_id={CHECKOUT_SESSION_ID}',
                 // 決済をやめたときに戻るページ(元の記事)
@@ -82,9 +84,9 @@ class SupportController extends Controller
         Support::firstOrCreate(
             ['stripe_session_id' => $session->id],   // 探す条件
             [
-                'user_id' => $session->metadata->user_id,   // 応援した人(決済のときに預けた値)
-                'post_id' => $session->metadata->post_id,   // 応援した記事
-                'amount'  => $session->amount_total,        // 金額(円の場合、そのまま円)
+                'user_id' => $session->metadata['user_id'],   // 応援した人(決済のときに預けた値)
+                'post_id' => $session->metadata['post_id'],   // 応援した記事
+                'amount'  => $session->amount_total,          // 金額(円の場合、そのまま円)
             ]
         );
 

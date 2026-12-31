@@ -1,4 +1,6 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 namespace App\Services; // このファイルの住所(app/Services フォルダ)
 
@@ -19,7 +21,8 @@ class PostService // 投稿に関する処理をまとめるクラス
     //   }
     public function __construct(
         private PostRepository $postRepository // 投稿の DB 操作を、Laravel が自動で渡してくれる
-    ) {}
+    ) {
+    }
 
     public function createPost(array $data)
     {

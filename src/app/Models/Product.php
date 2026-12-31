@@ -1,4 +1,6 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 namespace App\Models; // このファイルの住所(app/Models フォルダ)
 

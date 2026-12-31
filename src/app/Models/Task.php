@@ -1,13 +1,16 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 namespace App\Models; // このファイルの住所(app/Models フォルダ)
 
-use Illuminate\Database\Eloquent\Factories\HasFactory; // Factory を使うための部品を読み込む(Week 14 で追加)
+use Illuminate\Database\Eloquent\Factories\HasFactory; // Factory を使うための部品を読み込む
 use Illuminate\Database\Eloquent\Model; // Eloquent(DB 操作)の基本クラスを読み込む
+use Illuminate\Database\Eloquent\Relations\BelongsTo; // 「多 : 1」の関連の型を読み込む
 
 class Task extends Model // タスクを表すモデル
 {
-    use HasFactory; // Task::factory() を使えるようにする(Week 14 で追加)
+    use HasFactory; // Task::factory() を使えるようにする
 
     // 一括で保存してよい列の一覧
     protected $fillable = ['user_id', 'title', 'due_date', 'is_completed'];
@@ -19,7 +22,7 @@ class Task extends Model // タスクを表すモデル
     ];
 
     // このタスクの持ち主
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class); // タスク 多 : 持ち主 1
     }
