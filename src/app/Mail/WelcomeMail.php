@@ -11,10 +11,13 @@ use Illuminate\Queue\SerializesModels;
 // 会員登録のあとに送る「ウェルカムメール」
 class WelcomeMail extends Mailable
 {
-    use Queueable, SerializesModels;
+    use Queueable;
+    use SerializesModels;
 
     // 送るときに、ユーザーの名前を受け取る(public なので、メールの本文でも $userName として使える)
-    public function __construct(public string $userName) {}
+    public function __construct(public string $userName)
+    {
+    }
 
     // メールの「件名」を決める
     public function envelope(): Envelope

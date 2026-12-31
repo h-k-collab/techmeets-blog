@@ -1,4 +1,6 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 namespace App\Services; // このクラスの住所(app/Services フォルダ)
 

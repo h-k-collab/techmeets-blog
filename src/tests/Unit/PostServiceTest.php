@@ -1,4 +1,6 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 namespace Tests\Unit; // このテストの住所(tests/Unit フォルダ)
 

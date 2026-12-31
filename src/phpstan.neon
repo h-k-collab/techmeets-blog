@@ -1,0 +1,12 @@
+includes: # 追加の設定を読み込む
+    - vendor/larastan/larastan/extension.neon # Laravel の書き方(Eloquent など)を、PHPStan に理解させる
+    - vendor/nesbot/carbon/extension.neon # 日付(Carbon)の書き方を、PHPStan に理解させる
+
+parameters: # 検査の設定
+    level: 5 # 検査の厳しさ(0 が最も緩く、9 が最も厳しい)
+    paths: # 検査する場所
+        - app # アプリ本体
+        - routes # ルート(URL の定義)
+    excludePaths: # 検査しない場所
+        - storage # 一時ファイル置き場
+        - vendor # 外部の部品

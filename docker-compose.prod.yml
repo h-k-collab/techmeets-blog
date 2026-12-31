@@ -1,0 +1,29 @@
+services:
+  # Nginx(Webサーバー)
+  nginx:
+    image: nginx:latest                                  # 公式の nginx のイメージを使う
+    restart: unless-stopped                              # EC2 が再起動しても、自動で立ち上がる
+    ports:
+      - "127.0.0.1:8000:80"                              # EC2 の中の8000番だけにつなぐ(外には出さない。外からはホストの Nginx が受ける)
+    volumes:
+      - ./src:/var/www/html                              # EC2 の src/(Laravel)をコンテナ内に同期させる
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf   # nginx の設定ファイルを差し込む
+    depends_on:
+      - app                                              # app が起動してから、nginx を起動する
+    networks:
+      - app-network                                      # 同じネットワークに入る
+
+  # PHP-FPM(アプリケーション)
+  app:
+    build:
+      context: .                                         # このフォルダを、イメージを作る場所にする
+      dockerfile: docker/php/Dockerfile                  # PHP のイメージの作り方が書かれたファイル
+    restart: unless-stopped                              # EC2 が再起動しても、自動で立ち上がる
+    volumes:
+      - ./src:/var/www/html                              # Laravel のコードを同期させる(DB は RDS。設定は src/.env に書く)
+    networks:
+      - app-network                                      # nginx と同じネットワークに入る
+
+# 仮想ネットワーク(同じネットワーク内のコンテナは、サービス名で通信できる)
+networks:
+  app-network:

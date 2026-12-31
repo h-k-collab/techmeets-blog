@@ -13,7 +13,8 @@ class ReservationController extends Controller
     public function __construct(
         private ReservationService $reservationService,
         private ReservationRepository $reservationRepository
-    ) {}
+    ) {
+    }
 
     // 予約一覧
     public function index()

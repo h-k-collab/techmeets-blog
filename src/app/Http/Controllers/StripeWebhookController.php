@@ -1,6 +1,9 @@
 <?php
 
+// PHP ファイルの始まり
+
 // このファイルが属する名前空間(Laravelのコントローラーの置き場所)
+
 namespace App\Http\Controllers;
 
 // リクエスト(Stripeから届いた通知)を受け取るためのクラス
@@ -8,9 +11,9 @@ use Illuminate\Http\Request;
 // ログ(storage/logs/laravel.log)に記録するためのクラス
 use Illuminate\Support\Facades\Log;
 // Stripeの署名を検証するクラス(constructEvent を持っている)
-use Stripe\Webhook;
-// 署名が合わなかったときに投げられる例外
 use Stripe\Exception\SignatureVerificationException;
+// 署名が合わなかったときに投げられる例外
+use Stripe\Webhook;
 // 通知の中身(JSON)が壊れているときに投げられる例外
 use UnexpectedValueException;
 
@@ -48,7 +51,8 @@ class StripeWebhookController extends Controller
         // 署名の検証を通った「本物の通知」だけが、ここから先に進む
         // 通知の種類が「支払いが成功した」ときだけ処理する
         if ($event->type === 'payment_intent.succeeded') {
-            // 通知の中にある、支払い(PaymentIntent)の情報を取り出す
+            // 通知の中にある、支払い(PaymentIntent)の情報を取り出す(型を明示して、PHPStan に伝える)
+            /** @var \Stripe\PaymentIntent $paymentIntent */
             $paymentIntent = $event->data->object;
 
             // 支払いIDと金額をログに記録する(課題の「支払いIDをログに出力」にあたる部分)

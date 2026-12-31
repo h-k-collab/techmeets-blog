@@ -1,4 +1,6 @@
-<?php // PHP ファイルの始まり
+<?php
+
+// PHP ファイルの始まり
 
 namespace App\Http\Controllers; // このファイルの住所(app/Http/Controllers フォルダ)
 
@@ -11,10 +13,11 @@ use Illuminate\Support\Facades\Storage; // ファイル保存(S3)の窓口を読
 
 class PostController extends Controller // 投稿の担当コントローラー
 {
-    public function __construct( // 必要な部品を、Laravel が、自動で渡してくれる
+    public function __construct(// 必要な部品を、Laravel が、自動で渡してくれる
         private PostService $postService, // 投稿の処理(Service)
         private PostRepository $postRepository // 投稿の DB 操作(Repository)
-    ) {}
+    ) {
+    }
 
     // 一覧
     public function index()
