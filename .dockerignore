@@ -1,0 +1,40 @@
+# Git 関連(イメージに入れない)
+.git
+.gitignore
+# GitHub Actions の設定(イメージに入れない)
+.github
+
+# フロントエンド(Week 10)はイメージに含めない
+my-frontend
+
+# 依存関係(あとでイメージの中で作る)
+**/node_modules
+**/vendor
+
+# 環境設定(秘密の値が入るため、絶対に入れない)
+**/.env
+**/.env.*
+
+# テスト・開発ツール
+src/tests
+src/.phpunit.cache
+src/.php-cs-fixer.cache
+src/storage/logs/*
+
+# 開発中に作られたキャッシュ(*)。入れると、本番で開発用の設定が使われてしまう
+src/bootstrap/cache/*.php
+src/storage/framework/views/*
+src/storage/framework/sessions/*
+src/storage/framework/cache/data/*
+
+# ビルド成果物(イメージの中で作り直す)
+src/public/hot
+src/public/build
+
+# IDE
+.vscode
+.idea
+
+# そのほか
+README.md
+docker-compose*.yml
