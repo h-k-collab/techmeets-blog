@@ -47,11 +47,58 @@ jobs:
           cat coverage.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
-  # ③ 本番(EC2)への自動デプロイ
+  # ③ イメージを作って、Docker Hub に保存する(main への push のときだけ)
+  build-and-push:
+    runs-on: ubuntu-latest                               # Ubuntu の仮想マシン
+    needs: test                                          # test が成功してから動く(失敗したら、push もデプロイもされない)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'   # main への push のときだけ(PR では動かさない)
+    steps:
+      - uses: actions/checkout@v4                        # コードを取ってくる
+
+      - name: Docker Hub にログインする
+        uses: docker/login-action@v3                     # Docker Hub にログインする部品
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}    # Secrets のユーザー名
+          password: ${{ secrets.DOCKERHUB_TOKEN }}       # Secrets のアクセストークン(パスワードではない)
+
+      - name: app イメージのタグを作る
+        id: meta                                         # あとの手順から、結果を参照するための名前
+        uses: docker/metadata-action@v5                  # タグを自動で作る部品
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/myapp   # イメージの名前(ユーザー名/myapp)
+          tags: |
+            type=sha,prefix=,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: app イメージをビルドして push する
+        uses: docker/build-push-action@v5                # イメージを作って、Docker Hub に送る部品
+        with:
+          context: .                                     # リポジトリ直下(Dockerfile の COPY で src/ を指定している)
+          push: true                                     # 作ったら、Docker Hub に送る
+          tags: ${{ steps.meta.outputs.tags }}           # 上で作ったタグ(コミット ID と latest)
+
+      - name: nginx イメージのタグを作る(app と同じルール)
+        id: meta-web                                     # あとの手順から、結果を参照するための名前
+        uses: docker/metadata-action@v5                  # タグを自動で作る部品
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/myapp-web   # イメージの名前(ユーザー名/myapp-web)
+          tags: |
+            type=sha,prefix=,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: nginx イメージ(public/ 入り)をビルドして push する
+        uses: docker/build-push-action@v5                # イメージを作って、Docker Hub に送る部品
+        with:
+          context: .                                     # リポジトリ直下
+          target: web                                    # Dockerfile の「web」ステージだけを作る
+          push: true                                     # 作ったら、Docker Hub に送る
+          tags: ${{ steps.meta-web.outputs.tags }}       # 上で作ったタグ(app と同じ)
+
+  # ④ 本番(EC2)へのデプロイ(Docker Hub から、新しいイメージを取ってくる)
   deploy:
     runs-on: ubuntu-latest                               # Ubuntu の仮想マシン
-    needs: test                                          # test が成功してから動く(lint → test → deploy)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'   # main への push のときだけ(PR では動かさない)
+    needs: build-and-push                                # イメージの push が成功してから動く
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'   # main への push のときだけ
     defaults:
       run:
         working-directory: .                             # このジョブでは、src/ ではなく、ルートで動かす
@@ -88,13 +135,13 @@ jobs:
             git fetch origin main
             git checkout -f main
             git reset --hard origin/main
-            docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
-            docker compose -f docker-compose.prod.yml exec -T app composer install --no-dev --optimize-autoloader --no-interaction
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
             docker compose -f docker-compose.prod.yml exec -T app php artisan migrate --force
-            docker run --rm -v "$(pwd)/src:/app" -w /app node:22 sh -c "npm ci && npm run build"
             docker compose -f docker-compose.prod.yml exec -T app php artisan config:cache
             docker compose -f docker-compose.prod.yml exec -T app php artisan route:cache
             docker compose -f docker-compose.prod.yml exec -T app php artisan view:cache
+            docker image prune -f
 
       - name: 22番を、必ず閉じる
         if: always()                                     # デプロイが失敗しても、必ず実行する(開けっぱなしを防ぐ)

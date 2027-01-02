@@ -1,29 +1,43 @@
 services:
-  # Nginx(Webサーバー)
-  nginx:
-    image: nginx:latest                                  # 公式の nginx のイメージを使う
-    restart: unless-stopped                              # EC2 が再起動しても、自動で立ち上がる
-    ports:
-      - "127.0.0.1:8000:80"                              # EC2 の中の8000番だけにつなぐ(外には出さない。外からはホストの Nginx が受ける)
-    volumes:
-      - ./src:/var/www/html                              # EC2 の src/(Laravel)をコンテナ内に同期させる
-      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf   # nginx の設定ファイルを差し込む
-    depends_on:
-      - app                                              # app が起動してから、nginx を起動する
-    networks:
-      - app-network                                      # 同じネットワークに入る
-
-  # PHP-FPM(アプリケーション)
+  # PHP-FPM(アプリケーション。Docker Hub から取ってきたイメージを使う)
   app:
-    build:
-      context: .                                         # このフォルダを、イメージを作る場所にする
-      dockerfile: docker/php/Dockerfile                  # PHP のイメージの作り方が書かれたファイル
-    restart: unless-stopped                              # EC2 が再起動しても、自動で立ち上がる
+    image: ${DOCKERHUB_USERNAME}/myapp:${IMAGE_TAG:-latest}   # EC2 の .env のユーザー名と、タグ(指定がなければ latest)
+    restart: always                                           # 落ちても、EC2 が再起動しても、自動で立ち上がる
+    env_file:
+      - .env.production                                       # 秘密の値(DB や APP_KEY など)。Git には入れない。EC2 の中だけに置く
+    environment:
+      - APP_ENV=production                                    # 本番モード
+      - APP_DEBUG=false                                       # エラーの詳細を、画面に出さない
+      - LOG_CHANNEL=stderr                                    # ログを、ファイルではなく、標準エラー出力に出す(Docker が集める)
     volumes:
-      - ./src:/var/www/html                              # Laravel のコードを同期させる(DB は RDS。設定は src/.env に書く)
-    networks:
-      - app-network                                      # nginx と同じネットワークに入る
+      - ./src/storage:/var/www/html/storage                   # アップロード画像などを、EC2 のディスクに残す(コンテナを作り直しても、消えない)
+    logging:
+      driver: "json-file"                                     # コンテナの出力を、EC2 のディスクに保存する
+      options:
+        max-size: "10m"                                       # 1ファイルの上限は10MB
+        max-file: "3"                                         # 3世代まで残し、古いものから消す
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]   # php-fpm が生きているか確かめる
+      interval: 30s                                           # 30秒ごとに確かめる
+      timeout: 3s                                             # 3秒返事がなければ失敗
+      retries: 3                                              # 3回続けて失敗したら「異常」とする
 
-# 仮想ネットワーク(同じネットワーク内のコンテナは、サービス名で通信できる)
-networks:
-  app-network:
+  # Nginx(Webサーバー。public/ を焼き込んだイメージを使う)
+  nginx:
+    image: ${DOCKERHUB_USERNAME}/myapp-web:${IMAGE_TAG:-latest}   # app と同じタグ(ロールバックで、両方がそろって切り替わる)
+    restart: always                                           # 落ちても、自動で立ち上がる
+    ports:
+      - "127.0.0.1:8000:80"                                   # EC2 の中の8000番だけにつなぐ(外からは、ホストの Nginx と HTTPS が受ける)
+    volumes:
+      - ./docker/nginx/prod.conf:/etc/nginx/conf.d/default.conf:ro   # 本番用の nginx の設定(読み取り専用)
+      - ./src/storage:/var/www/html/storage:ro                # アップロード画像を、読み取り専用で配信する
+    depends_on:
+      app:
+        condition: service_healthy                            # app が「正常」になってから、nginx を起動する
+    logging:
+      driver: "json-file"                                     # nginx の出力も、EC2 のディスクに保存する
+      options:
+        max-size: "10m"                                       # 1ファイルの上限は10MB
+        max-file: "3"                                         # 3世代まで残す
+
+  # DBは Week 11 で作成した RDS を使うため、db サービスは置かない
